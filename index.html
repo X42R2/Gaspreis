@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gaspreis THE</title>
+<meta name="description" content="Täglicher Gaspreis am deutschen Handelspunkt THE: EEX-Gastagesindex für heute, morgen und gestern, Verlauf und Ausgleichsenergiepreise.">
+<meta name="theme-color" content="#16191c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#20252a);--ink:light-dark(#0b0d0f,#f2f4f6);--mute:light-dark(#4e5862,#9aa5af);--line:light-dark(#b9c1c8,#333a41);--red:#e8251a;--up:light-dark(#c41b12,#ff6a5e);--down:light-dark(#0f6b3a,#4fd08a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+h1,h2,.big{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+button{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:#0b0d0f;color:#fff}
+header .wrap{display:flex;align-items:center;gap:12px;min-height:60px}
+header h1{font-size:20px;flex:1}
+header small{display:block;font:500 13px Inter,sans-serif;color:#9aa5af}
+#reload{background:transparent;color:#fff;border-color:#3a4148}
+#reload[aria-busy=true]{opacity:.6}
+</style>
+<header><div class="wrap">
+  <h1>Gaspreis Deutschland<small>Handelspunkt THE · EUR/MWh</small></h1>
+  <button id="reload" type="button" aria-label="Preise neu laden">Neu laden</button>
+</div></header>
+
+<style>
+.hero{padding:20px 0 8px}
+.hero .wrap{display:grid;gap:12px;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+.read{background:var(--panel);border-radius:14px;padding:20px 22px;border-top:6px solid var(--red)}
+.lab{font-size:14px;color:var(--mute);margin:0}
+.big{font-size:clamp(56px,14vw,104px);letter-spacing:-.02em;margin:6px 0 4px}
+.big span{font-size:.3em;font-weight:600;color:var(--mute);margin-left:6px;letter-spacing:0}
+.chg{font-weight:600;font-size:17px}
+.up{color:var(--up)}.down{color:var(--down)}
+.side{display:grid;gap:12px}
+.strip{background:var(--panel);border-radius:14px;padding:14px 18px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.strip .lab{flex:1 1 100%}
+.strip b{font:700 34px/1.05 "Inter Tight",Inter,sans-serif}
+.strip em{font-style:normal;font-size:14px;color:var(--mute)}
+#msg{display:none;margin:12px 0 0;padding:12px 14px;border-radius:10px;background:#0b0d0f;color:#fff;font-size:15px}
+#msg.on{display:block}
+@media(max-width:700px){.hero .wrap{grid-template-columns:minmax(0,1fr)}.side{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.strip b{font-size:28px}}
+</style>
+<section class="hero"><div class="wrap">
+  <div class="read">
+    <p class="lab" id="todayLab">Heute · Gastagesindex (EEX)</p>
+    <p class="big num" id="today">–<span>€/MWh</span></p>
+    <p class="chg num" id="todayChg">Daten werden geladen …</p>
+  </div>
+  <div class="side">
+    <div class="strip"><p class="lab" id="tomLab">Morgen · Day-Ahead</p><b class="num" id="tom">–</b><em class="num" id="tomChg"></em></div>
+    <div class="strip"><p class="lab" id="yesLab">Gestern · final</p><b class="num" id="yes">–</b><em class="num" id="yesChg"></em></div>
+  </div>
+</div>
+<div class="wrap"><p id="msg" role="status"></p></div>
+</section>
+
+<style>
+.chart{padding:12px 0}
+.card{background:var(--panel);border-radius:14px;padding:18px}
+.card h2{font-size:clamp(22px,4.5vw,30px);margin-bottom:4px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.tabs button{min-width:60px}
+.tabs button[aria-pressed=true]{background:#0b0d0f;color:#fff;border-color:#0b0d0f}
+#svg{display:block;width:100%;height:260px;touch-action:pan-y}
+#tip{min-height:24px;font-size:15px;color:var(--mute);margin:6px 0 0}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin:8px 0 0}
+.key i{display:inline-block;width:18px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+</style>
+<section class="chart"><div class="wrap"><div class="card">
+  <h2 id="finding">Verlauf</h2>
+  <p class="lab" id="findSub"></p>
+  <div class="tabs" role="group" aria-label="Zeitraum">
+    <button type="button" data-d="30">30 T</button>
+    <button type="button" data-d="90" aria-pressed="true">90 T</button>
+    <button type="button" data-d="182">6 M</button>
+    <button type="button" data-d="0">Alles</button>
+  </div>
+  <svg id="svg" role="img" aria-label="Verlauf des Gastagesindex"></svg>
+  <p id="tip" class="num">Finger auf das Diagramm legen für Tageswerte.</p>
+  <div class="key"><span><i style="background:var(--red)"></i>Gastagesindex (EEX)</span><span><i style="background:var(--line)"></i>Spanne der Ausgleichsenergiepreise</span></div>
+</div></div></section>
+
+<style>
+.ae{padding:12px 0}
+.ae .wrap{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.ae .strip b{font-size:30px}
+</style>
+<section class="ae"><div class="wrap">
+  <div class="strip"><p class="lab">Positiver Ausgleichsenergiepreis · heute vorläufig</p><b class="num" id="pos">–</b><em>€/MWh</em></div>
+  <div class="strip"><p class="lab">Negativer Ausgleichsenergiepreis · heute vorläufig</p><b class="num" id="neg">–</b><em>€/MWh</em></div>
+</div></section>
+
+<style>
+.tbl{padding:12px 0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--mute);font-size:13px}
+@media(max-width:600px){table{font-size:14px}th,td{padding:9px 4px}}
+</style>
+<section class="tbl"><div class="wrap"><div class="card">
+  <h2>Letzte 14 Gastage</h2>
+  <p class="lab">Index in €/MWh, Δ zum Vortag, AE = Ausgleichsenergiepreis positiv / negativ</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Gastag</th><th>Index</th><th>Δ</th><th>AE +</th><th>AE −</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+</div></div></section>
+
+<style>
+footer{padding:16px 0 32px;font-size:14px;color:var(--mute)}
+footer p{margin:0 0 8px;max-width:70ch}
+footer a{color:inherit}
+</style>
+<footer><div class="wrap">
+  <p id="stamp">Stand: –</p>
+  <p>Quelle: Trading Hub Europe GmbH (THE), freie Datenschnittstelle. Der Gastagesindex ist der von der EEX ermittelte Durchschnittspreis eines Gastags am Handelspunkt THE. Ein Gastag läuft von 6:00 bis 6:00 Uhr. Werte für heute und morgen sind vorläufig und ändern sich im Tagesverlauf. Großhandelspreise ohne Netzentgelte, Steuern und Abgaben.</p>
+  <p>Als App: in Chrome auf Android Menü ⋮ → „Zum Startbildschirm hinzufügen“ bzw. „App installieren“.</p>
+</div></footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const f2 = new Intl.NumberFormat('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const fs = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + f2.format(Math.abs(v));
+const dShort = s => { const [y, m, d] = s.split('-'); return `${d}.${m}.`; };
+const wd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('de-DE', {weekday: 'short'}); };
+let data = null, days = 90;
+
+function chg(el, now, before, label) {
+  el.className = el.className.replace(/\b(up|down)\b/g, '').trim();
+  if (now == null || before == null) { el.textContent = ''; return; }
+  const d = now - before, p = d / before * 100;
+  el.textContent = `${fs(d)} € (${fs(p).replace(/,(\d)\d$/, ',$1')} %) ${label}`.trim();
+  el.classList.add(d > 0 ? 'up' : d < 0 ? 'down' : 'x');
+}
+
+function render() {
+  const h = data.history || [], pr = data.prelim || {}, ix = pr.index || {};
+  const last = h[h.length - 1];
+  const yes = ix.yesterday || (last && {gasday: last[0], value: last[1]});
+  const tod = ix.today, tom = ix.tomorrow;
+  const lead = tod || yes;
+  if (lead) {
+    $('todayLab').textContent = (tod ? 'Heute' : 'Zuletzt') + ` · Gastag ${wd(lead.gasday)} ${dShort(lead.gasday)} · Index (EEX)` + (tod ? ', vorläufig' : '');
+    $('today').firstChild.textContent = f2.format(lead.value);
+    chg($('todayChg'), lead.value, tod && yes ? yes.value : null, 'zu gestern');
+    if (!tod) $('todayChg').textContent = 'final';
+  }
+  if (tom) {
+    $('tomLab').textContent = `Morgen · ${wd(tom.gasday)} ${dShort(tom.gasday)} · Day-Ahead`;
+    $('tom').textContent = f2.format(tom.value);
+    chg($('tomChg'), tom.value, lead ? lead.value : null, 'zu heute');
+  } else { $('tomLab').textContent = 'Morgen · noch kein Wert'; $('tom').textContent = '–'; $('tomChg').textContent = ''; }
+  if (yes) {
+    $('yesLab').textContent = `Gestern · ${wd(yes.gasday)} ${dShort(yes.gasday)} · final`;
+    $('yes').textContent = f2.format(yes.value);
+    const prev = h.filter(r => r[0] < yes.gasday).pop();
+    chg($('yesChg'), yes.value, prev ? prev[1] : null, 'zum Vortag');
+  }
+  $('pos').textContent = pr.pos && pr.pos.today ? f2.format(pr.pos.today.value) : '–';
+  $('neg').textContent = pr.neg && pr.neg.today ? f2.format(pr.neg.today.value) : '–';
+
+  const rows = h.slice(-15);
+  $('rows').innerHTML = rows.slice(1).reverse().map((r, i, a) => {
+    const prev = rows[rows.length - 2 - i];
+    const d = r[1] != null && prev && prev[1] != null ? r[1] - prev[1] : null;
+    const c = d == null ? '' : d > 0 ? 'up' : d < 0 ? 'down' : '';
+    const v = x => x == null ? '–' : f2.format(x);
+    return `<tr><td>${wd(r[0])} ${dShort(r[0])}</td><td class="num"><b>${v(r[1])}</b></td><td class="num ${c}">${d == null ? '–' : fs(d)}</td><td class="num">${v(r[2])}</td><td class="num">${v(r[3])}</td></tr>`;
+  }).join('');
+
+  const up = data.updated ? new Date(data.updated) : null;
+  $('stamp').textContent = 'Stand der Daten: ' + (up ? up.toLocaleString('de-DE', {dateStyle: 'medium', timeStyle: 'short'}) + ' Uhr' : '–');
+  draw();
+}
+
+function series() {
+  const h = (data.history || []).filter(r => r[1] != null);
+  const pts = days ? h.slice(-days) : h.slice();
+  const ix = (data.prelim || {}).index || {};
+  for (const k of ['today', 'tomorrow']) {
+    const p = ix[k];
+    if (p && (!pts.length || p.gasday > pts[pts.length - 1][0])) pts.push([p.gasday, p.value, null, null, true]);
+  }
+  return pts;
+}
+
+function draw() {
+  if (!data) return;
+  const svg = $('svg'), W = svg.clientWidth, H = svg.clientHeight;
+  const pts = series();
+  if (pts.length < 2 || !W) { svg.innerHTML = ''; return; }
+  const vals = pts.map(p => p[1]);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const pad = Math.max((hi - lo) * .15, 1); lo -= pad; hi += pad;
+  const L = 44, R = 10, T = 10, B = 26;
+  const x = i => L + i / (pts.length - 1) * (W - L - R);
+  const y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const cy = v => Math.min(H - B, Math.max(T, y(v)));
+  const step = Math.pow(10, Math.floor(Math.log10((hi - lo) / 3)));
+  const st = [1, 2, 5, 10].map(k => k * step).find(s => (hi - lo) / s <= 5) || step * 10;
+  let g = '';
+  for (let v = Math.ceil(lo / st) * st; v <= hi; v += st)
+    g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--mute)">${Math.round(v)}</text>`;
+  const band = pts.map((p, i) => [i, p]).filter(([, p]) => p[2] != null && p[3] != null);
+  let area = '';
+  if (band.length > 1) {
+    const top = band.map(([i, p]) => `${x(i).toFixed(1)},${cy(Math.max(p[2], p[3])).toFixed(1)}`);
+    const bot = band.slice().reverse().map(([i, p]) => `${x(i).toFixed(1)},${cy(Math.min(p[2], p[3])).toFixed(1)}`);
+    area = `<polygon points="${top.concat(bot).join(' ')}" fill="var(--line)" opacity=".7"/>`;
+  }
+  const fin = pts.filter(p => !p[4]).length;
+  const line = pts.slice(0, fin).map((p, i) => `${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ');
+  const pre = pts.slice(Math.max(fin - 1, 0)).map((p, j) => `${x(j + Math.max(fin - 1, 0)).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ');
+  const nT = Math.max(2, Math.min(6, Math.floor(W / 90)));
+  let xt = '';
+  for (let k = 0; k < nT; k++) {
+    const i = Math.round(k / (nT - 1) * (pts.length - 1));
+    xt += `<text x="${x(i)}" y="${H - 6}" text-anchor="${k === 0 ? 'start' : k === nT - 1 ? 'end' : 'middle'}" font-size="12" fill="var(--mute)">${dShort(pts[i][0])}</text>`;
+  }
+  const li = pts.length - 1;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = g + area + `<polyline points="${line}" fill="none" stroke="var(--red)" stroke-width="2.5" stroke-linejoin="round"/>` +
+    (fin < pts.length ? `<polyline points="${pre}" fill="none" stroke="var(--red)" stroke-width="2.5" stroke-dasharray="5 4"/>` : '') +
+    `<circle cx="${x(li)}" cy="${y(pts[li][1])}" r="4.5" fill="var(--red)"/>` + xt +
+    `<line id="cur" y1="${T}" y2="${H - B}" stroke="var(--ink)" stroke-width="1" visibility="hidden"/><circle id="dot" r="5" fill="var(--panel)" stroke="var(--ink)" stroke-width="2" visibility="hidden"/>`;
+  svg._m = {pts, x, y, L, R, W};
+
+  const first = pts[0], lastP = pts[li];
+  const d = lastP[1] - first[1], p = d / first[1] * 100;
+  const word = days === 30 ? '30 Tagen' : days === 90 ? '90 Tagen' : days === 182 ? 'sechs Monaten' : dShort(first[0]) + (first[0].slice(0, 4) !== lastP[0].slice(0, 4) ? first[0].slice(0, 4) : '');
+  $('finding').textContent = `${d < 0 ? 'Günstiger' : 'Teurer'} als vor ${days ? word : 'Beginn der Reihe'}: ${fs(p).replace(/,(\d)\d$/, ',$1')} %`;
+  $('findSub').textContent = `${f2.format(first[1])} € am ${dShort(first[0])} → ${f2.format(lastP[1])} € am ${dShort(lastP[0])}` + (lastP[4] ? ' (vorläufig)' : '') + ` · Spanne ${f2.format(Math.min(...vals))}–${f2.format(Math.max(...vals))} €`;
+}
+
+function hover(ev) {
+  const svg = $('svg'), m = svg._m; if (!m) return;
+  const r = svg.getBoundingClientRect(), px = ev.clientX - r.left;
+  const i = Math.max(0, Math.min(m.pts.length - 1, Math.round((px - m.L) / (m.W - m.L - m.R) * (m.pts.length - 1))));
+  const p = m.pts[i], cur = svg.querySelector('#cur'), dot = svg.querySelector('#dot');
+  cur.setAttribute('x1', m.x(i)); cur.setAttribute('x2', m.x(i)); cur.setAttribute('visibility', 'visible');
+  dot.setAttribute('cx', m.x(i)); dot.setAttribute('cy', m.y(p[1])); dot.setAttribute('visibility', 'visible');
+  $('tip').textContent = `${wd(p[0])} ${dShort(p[0])}${p[0].slice(0, 4)}: ${f2.format(p[1])} €/MWh` + (p[4] ? ' (vorläufig)' : p[2] != null ? ` · AE ${f2.format(Math.min(p[2], p[3]))}–${f2.format(Math.max(p[2], p[3]))}` : '');
+}
+
+function msg(t) { $('msg').textContent = t; $('msg').classList.toggle('on', !!t); }
+
+async function load() {
+  const b = $('reload'); b.setAttribute('aria-busy', 'true');
+  try {
+    const r = await fetch('data.json?t=' + Date.now(), {cache: 'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    data = await r.json();
+    try { localStorage.setItem('gaspreis-data', JSON.stringify(data)); } catch (e) {}
+    msg('');
+  } catch (e) {
+    let c = null; try { c = JSON.parse(localStorage.getItem('gaspreis-data')); } catch (x) {}
+    if (c) { data = c; msg('Offline: zeige zuletzt geladene Werte.'); }
+    else msg(location.protocol === 'file:' ? 'Diese Datei muss über GitHub Pages geöffnet werden (siehe ANLEITUNG.md), damit sie die Preise laden kann.' : 'Preise konnten nicht geladen werden. Bitte später erneut versuchen.');
+  }
+  b.removeAttribute('aria-busy');
+  if (data) render();
+}
+
+document.querySelectorAll('.tabs button').forEach(bt => bt.addEventListener('click', () => {
+  days = +bt.dataset.d;
+  document.querySelectorAll('.tabs button').forEach(o => o.setAttribute('aria-pressed', String(o === bt)));
+  try { localStorage.setItem('gaspreis-days', days); } catch (e) {}
+  draw();
+}));
+try { const s = localStorage.getItem('gaspreis-days'); if (s !== null) { days = +s; document.querySelectorAll('.tabs button').forEach(o => o.setAttribute('aria-pressed', String(+o.dataset.d === days))); } } catch (e) {}
+
+$('svg').addEventListener('pointermove', hover);
+$('svg').addEventListener('pointerdown', hover);
+$('reload').addEventListener('click', load);
+const ro = new ResizeObserver(draw); ro.observe($('svg'));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+setInterval(() => { if (!document.hidden) load(); }, 30 * 60 * 1000);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+load();
+}
+</script>
+</body>
+</html>
