@@ -1,5 +1,5 @@
 // Service Worker: App offline verfügbar machen, Preise immer zuerst frisch aus dem Netz holen.
-const CACHE = 'gaspreis-v1';
+const CACHE = 'gaspreis-v2';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

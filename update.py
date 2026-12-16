@@ -87,6 +87,7 @@ def main():
     history = old.get("history", [])
     prelim = old.get("prelim", {})
     ok = True
+    prelim_ok = False
 
     end = date.today()
     start = end - timedelta(days=400 if not history else 30)
@@ -98,12 +99,28 @@ def main():
         ok = False
     try:
         prelim = parse_prelim(get(BASE + "PricesEnergyImbalancePreliminary"))
+        prelim_ok = True
     except Exception as e:
         print("Warnung: vorläufige Preise nicht geladen:", e, file=sys.stderr)
         ok = False
 
     changed = prelim != old.get("prelim") or history != old.get("history")
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+    # Tagesverlauf: bei jedem erfolgreichen Abruf eine Momentaufnahme, die letzten 4 Tage behalten
+    intraday = old.get("intraday", [])
+    if prelim_ok and prelim.get("index", {}).get("today"):
+        pick = lambda k, w: (prelim.get(k, {}).get(w) or {}).get("value")
+        intraday.append({
+            "t": now,
+            "gasday": prelim["index"]["today"]["gasday"],
+            "index": pick("index", "today"),
+            "tomorrow": pick("index", "tomorrow"),
+            "pos": pick("pos", "today"),
+            "neg": pick("neg", "today"),
+        })
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=4)).isoformat(timespec="seconds")
+    intraday = [s for s in intraday if s["t"] >= cutoff]
     data = {
         # nur bei neuen Werten ändern, damit nicht jeder Lauf einen Commit erzeugt
         "updated": now if (ok and changed) or not old.get("updated") else old["updated"],
@@ -111,6 +128,7 @@ def main():
         "source": "Trading Hub Europe GmbH",
         "prelim": prelim,
         "history": history,
+        "intraday": intraday,
     }
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), "utf-8")
     print(f"data.json: {len(history)} Tage, letzter {history[-1][0] if history else '-'}")

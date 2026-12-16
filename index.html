@@ -83,6 +83,23 @@ header small{display:block;font:500 13px Inter,sans-serif;color:#9aa5af}
 .key{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin:8px 0 0}
 .key i{display:inline-block;width:18px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
 </style>
+<style>
+.intra{padding:12px 0 0}
+.intra .tabs{margin:10px 0 4px}
+#intraNote{font-size:14px;color:var(--mute);margin:10px 0 0}
+.intra th,.intra td{padding-inline:3px}
+</style>
+<section class="intra"><div class="wrap"><div class="card">
+  <h2>Tagesverlauf</h2>
+  <p class="lab">Abruf alle 2 Stunden · alle Werte in €/MWh, vorläufig</p>
+  <div class="tabs" role="group" aria-label="Gastag" id="intraTabs"></div>
+  <div class="scroll"><table>
+    <thead><tr><th>Uhrzeit</th><th>Heute</th><th>Δ</th><th>Morgen</th><th>AE +</th><th>AE −</th></tr></thead>
+    <tbody id="intraRows"></tbody>
+  </table></div>
+  <p id="intraNote"></p>
+</div></div></section>
+
 <section class="chart"><div class="wrap"><div class="card">
   <h2 id="finding">Verlauf</h2>
   <p class="lab" id="findSub"></p>
@@ -139,7 +156,7 @@ footer a{color:inherit}
 {
 const $ = id => document.getElementById(id);
 const f2 = new Intl.NumberFormat('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-const fs = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + f2.format(Math.abs(v));
+const fs = v => (Math.abs(v) < .005 ? '±' : v > 0 ? '+' : '−') + f2.format(Math.abs(v));
 const dShort = s => { const [y, m, d] = s.split('-'); return `${d}.${m}.`; };
 const wd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('de-DE', {weekday: 'short'}); };
 let data = null, days = 90;
@@ -189,7 +206,29 @@ function render() {
 
   const up = data.updated ? new Date(data.updated) : null;
   $('stamp').textContent = 'Stand der Daten: ' + (up ? up.toLocaleString('de-DE', {dateStyle: 'medium', timeStyle: 'short'}) + ' Uhr' : '–');
+  renderIntra();
   draw();
+}
+
+let intraDay = null;
+function renderIntra() {
+  const all = (data.intraday || []).slice().sort((a, b) => a.t < b.t ? -1 : 1);
+  const daysList = [...new Set(all.map(s => s.gasday))].sort().reverse().slice(0, 3);
+  if (!daysList.includes(intraDay)) intraDay = daysList[0] || null;
+  $('intraTabs').innerHTML = daysList.map((g, i) => `<button type="button" data-g="${g}" aria-pressed="${g === intraDay}">${i === 0 ? 'Heute' : wd(g)} ${dShort(g)}</button>`).join('');
+  $('intraTabs').querySelectorAll('button').forEach(bt => bt.addEventListener('click', () => { intraDay = bt.dataset.g; renderIntra(); }));
+  const list = all.filter(s => s.gasday === intraDay);
+  const v = x => x == null ? '–' : f2.format(x);
+  $('intraRows').innerHTML = list.map((s, i) => {
+    const prev = list[i - 1], d = prev && s.index != null && prev.index != null ? s.index - prev.index : null;
+    const c = d == null || Math.abs(d) < .005 ? '' : d > 0 ? 'up' : 'down';
+    const tm = new Date(s.t).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'});
+    const dd = new Date(s.t).toLocaleDateString('de-DE', {day: '2-digit', month: '2-digit'});
+    return `<tr><td>${tm}${dd.replace(/\.?$/, '.') !== dShort(s.gasday) ? ' <small>' + dd.replace(/\.?$/, '.') + '</small>' : ''}</td><td class="num"><b>${v(s.index)}</b></td><td class="num ${c}">${d == null ? '–' : fs(d)}</td><td class="num">${v(s.tomorrow)}</td><td class="num">${v(s.pos)}</td><td class="num">${v(s.neg)}</td></tr>`;
+  }).reverse().join('');
+  $('intraNote').textContent = list.length
+    ? `${list.length} Abruf${list.length > 1 ? 'e' : ''} für diesen Gastag (läuft 6:00–6:00 Uhr). Δ = Änderung zum vorigen Abruf. Ändert THE nichts, bleibt der Wert gleich.`
+    : 'Noch keine Werte: Die Tabelle füllt sich ab dem nächsten automatischen Abruf, danach alle 2 Stunden.';
 }
 
 function series() {
